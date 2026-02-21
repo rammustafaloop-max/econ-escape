@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECON ESCAPE</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=IBM+Plex+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0a0a0a;
+    --white: #f5f5f0;
+    --gray-light: #e0e0d8;
+    --gray-mid: #888880;
+    --gray-dark: #333330;
+    --accent: #1a1a1a;
+    --border: 1px solid #2a2a2a;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'IBM Plex Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* SCREEN MANAGEMENT */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ===================== INTRO SCREEN ===================== */
+  #intro {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 60px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #intro::after {
+    content: 'ECON';
+    position: absolute;
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(120px, 25vw, 300px);
+    font-weight: 900;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255,255,255,0.04);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    letter-spacing: -10px;
+    white-space: nowrap;
+  }
+
+  .intro-tag {
+    font-size: 11px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: var(--gray-mid);
+    margin-bottom: 32px;
+    animation: fadeUp 0.8s ease forwards;
+    opacity: 0;
+  }
+
+  .intro-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(52px, 10vw, 100px);
+    font-weight: 900;
+    line-height: 0.9;
+    letter-spacing: -2px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.8s 0.2s ease forwards;
+    opacity: 0;
+  }
+
+  .intro-title span {
+    display: block;
+    color: var(--gray-mid);
+    font-weight: 400;
+    font-style: italic;
+    font-size: 0.45em;
+    letter-spacing: 0;
+  }
+
+  .intro-desc {
+    max-width: 480px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--gray-mid);
+    margin-bottom: 48px;
+    animation: fadeUp 0.8s 0.4s ease forwards;
+    opacity: 0;
+  }
+
+  .divider {
+    width: 60px;
+    height: 1px;
+    background: var(--gray-dark);
+    margin: 0 auto 48px;
+    animation: expand 0.8s 0.3s ease forwards;
+    transform: scaleX(0);
+  }
+
+  .btn-primary {
+    display: inline-block;
+    background: var(--white);
+    color: var(--black);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    padding: 18px 48px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    animation: fadeUp 0.8s 0.6s ease forwards;
+    opacity: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--black);
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .btn-primary:hover::before { transform: translateX(0); }
+  .btn-primary:hover { color: var(--white); }
+  .btn-primary span { position: relative; z-index: 1; }
+
+  /* ===================== GAME SCREEN ===================== */
+  #game {
+    flex-direction: column;
+  }
+
+  .game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 40px;
+    border-bottom: var(--border);
+    flex-shrink: 0;
+  }
+
+  .game-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  .progress-bar-wrap {
+    flex: 1;
+    max-width: 300px;
+    margin: 0 40px;
+  }
+
+  .progress-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--gray-mid);
+    margin-bottom: 8px;
+    text-align: center;
+  }
+
+  .progress-bar {
+    height: 2px;
+    background: var(--gray-dark);
+    position: relative;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--white);
+    transition: width 0.5s ease;
+  }
+
+  .timer-display {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: var(--white);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timer-display.warning { color: #ff4444; animation: pulse 1s infinite; }
+
+  /* QUESTION AREA */
+  .question-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 24px;
+    max-width: 780px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .question-number {
+    font-size: 10px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--gray-mid);
+    margin-bottom: 24px;
+  }
+
+  .question-text {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.3;
+    margin-bottom: 16px;
+    min-height: 100px;
+  }
+
+  .question-hint {
+    font-size: 12px;
+    color: var(--gray-mid);
+    text-align: center;
+    margin-bottom: 48px;
+    font-style: italic;
+    min-height: 20px;
+  }
+
+  /* OPTIONS GRID */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    max-width: 620px;
+    margin-bottom: 32px;
+  }
+
+  .option-btn {
+    background: transparent;
+    border: 1px solid var(--gray-dark);
+    color: var(--white);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    padding: 20px 24px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+    position: relative;
+    line-height: 1.5;
+  }
+
+  .option-btn::before {
+    content: attr(data-letter);
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--gray-dark);
+    font-size: 10px;
+    line-height: 24px;
+    text-align: center;
+    margin-right: 12px;
+    color: var(--gray-mid);
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .option-btn:hover {
+    border-color: var(--white);
+    background: rgba(255,255,255,0.03);
+  }
+
+  .option-btn:hover::before {
+    background: var(--white);
+    color: var(--black);
+    border-color: var(--white);
+  }
+
+  .option-btn.correct {
+    border-color: var(--white);
+    background: var(--white);
+    color: var(--black);
+  }
+
+  .option-btn.wrong {
+    border-color: #ff4444;
+    color: #ff4444;
+  }
+
+  .option-btn:disabled { cursor: not-allowed; }
+
+  /* FEEDBACK */
+  .feedback-bar {
+    width: 100%;
+    max-width: 620px;
+    padding: 16px 20px;
+    font-size: 13px;
+    line-height: 1.6;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-left: 2px solid transparent;
+    min-height: 56px;
+  }
+  .feedback-bar.show { opacity: 1; }
+  .feedback-bar.correct-fb { border-color: var(--white); color: var(--white); }
+  .feedback-bar.wrong-fb { border-color: #ff4444; color: #ff4444; }
+
+  .next-btn {
+    background: transparent;
+    border: 1px solid var(--gray-dark);
+    color: var(--gray-mid);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    padding: 14px 36px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+    display: none;
+  }
+
+  .next-btn.show { display: inline-block; }
+  .next-btn:hover { border-color: var(--white); color: var(--white); }
+
+  /* SCORE DOTS */
+  .score-dots {
+    display: flex;
+    gap: 8px;
+    margin-top: 24px;
+  }
+
+  .score-dot {
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--gray-dark);
+    border-radius: 50%;
+    transition: all 0.3s;
+  }
+
+  .score-dot.answered { background: var(--gray-mid); border-color: var(--gray-mid); }
+  .score-dot.correct-dot { background: var(--white); border-color: var(--white); }
+  .score-dot.wrong-dot { background: #ff4444; border-color: #ff4444; }
+
+  /* ===================== RESULT SCREEN ===================== */
+  #result {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 60px 20px;
+  }
+
+  .result-tag {
+    font-size: 10px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: var(--gray-mid);
+    margin-bottom: 24px;
+  }
+
+  .result-score-display {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(80px, 20vw, 160px);
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .result-score-label {
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: var(--gray-mid);
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+
+  .result-message {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 700;
+    margin-bottom: 16px;
+    max-width: 520px;
+  }
+
+  .result-sub {
+    font-size: 13px;
+    color: var(--gray-mid);
+    max-width: 400px;
+    line-height: 1.8;
+    margin-bottom: 48px;
+  }
+
+  .result-grid {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 56px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .result-stat {
+    text-align: center;
+  }
+
+  .result-stat-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 36px;
+    font-weight: 700;
+  }
+
+  .result-stat-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--gray-mid);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--gray-dark);
+    color: var(--gray-mid);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    padding: 16px 40px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+
+  .btn-secondary:hover { border-color: var(--white); color: var(--white); }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes expand {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-in {
+    animation: slideIn 0.4s ease forwards;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 540px) {
+    .options-grid { grid-template-columns: 1fr; }
+    .game-header { padding: 16px 20px; }
+    .progress-bar-wrap { max-width: 140px; margin: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ====== INTRO SCREEN ====== -->
+<div class="screen active" id="intro">
+  <div class="intro-tag">Economics Challenge</div>
+  <h1 class="intro-title">
+    ECON
+    <span>Escape Room</span>
+  </h1>
+  <div class="divider"></div>
+  <p class="intro-desc">
+    Ten questions. A ticking clock. Can you escape the economic crisis before time runs out? 
+    Each correct answer buys you time. Each mistake costs you.
+  </p>
+  <button class="btn-primary" onclick="startGame()"><span>BEGIN ESCAPE →</span></button>
+</div>
+
+<!-- ====== GAME SCREEN ====== -->
+<div class="screen" id="game">
+  <header class="game-header">
+    <div class="game-logo">ECON</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-label" id="progressLabel">QUESTION 1 OF 10</div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+    <div class="timer-display" id="timer">03:00</div>
+  </header>
+
+  <div class="question-area">
+    <div class="question-number" id="questionNumber">QUESTION 01</div>
+    <div class="question-text animate-in" id="questionText"></div>
+    <div class="question-hint" id="questionHint"></div>
+    <div class="options-grid" id="optionsGrid"></div>
+    <div class="feedback-bar" id="feedbackBar"></div>
+    <button class="next-btn" id="nextBtn" onclick="nextQuestion()">NEXT QUESTION →</button>
+    <div class="score-dots" id="scoreDots"></div>
+  </div>
+</div>
+
+<!-- ====== RESULT SCREEN ====== -->
+<div class="screen" id="result">
+  <div class="result-tag" id="resultTag">Final Score</div>
+  <div class="result-score-display" id="resultScore">0</div>
+  <div class="result-score-label">out of 10</div>
+  <div class="result-message" id="resultMessage"></div>
+  <p class="result-sub" id="resultSub"></p>
+  <div class="result-grid">
+    <div class="result-stat">
+      <div class="result-stat-val" id="statCorrect">—</div>
+      <div class="result-stat-label">Correct</div>
+    </div>
+    <div class="result-stat">
+      <div class="result-stat-val" id="statTime">—</div>
+      <div class="result-stat-label">Time Left</div>
+    </div>
+    <div class="result-stat">
+      <div class="result-stat-val" id="statAccuracy">—</div>
+      <div class="result-stat-label">Accuracy</div>
+    </div>
+  </div>
+  <button class="btn-primary" onclick="restartGame()"><span>PLAY AGAIN →</span></button>
+  <br><br>
+  <button class="btn-secondary" onclick="showIntro()">← MAIN MENU</button>
+</div>
+
+<script>
+const questions = [
+  {
+    q: "What does GDP stand for?",
+    hint: "It measures the total value of goods and services produced.",
+    options: ["Gross Domestic Product", "General Distribution Plan", "Global Development Program", "Gross Debt Percentage"],
+    answer: 0,
+    explanation: "GDP — Gross Domestic Product — is the total monetary value of all goods and services produced within a country in a specific time period."
+  },
+  {
+    q: "What happens to demand when the price of a good rises, assuming all else is equal?",
+    hint: "Think about the Law of Demand.",
+    options: ["Demand rises", "Demand falls", "Demand stays the same", "Supply falls"],
+    answer: 1,
+    explanation: "The Law of Demand states that as price increases, quantity demanded decreases — an inverse relationship."
+  },
+  {
+    q: "What is inflation?",
+    hint: "It's about the purchasing power of money over time.",
+    options: ["A rise in unemployment", "A fall in GDP", "A general increase in price levels", "A decrease in interest rates"],
+    answer: 2,
+    explanation: "Inflation is the rate at which the general level of prices for goods and services rises, eroding purchasing power."
+  },
+  {
+    q: "Which of the following is an example of a fiscal policy tool?",
+    hint: "Fiscal policy is controlled by the government.",
+    options: ["Setting interest rates", "Increasing government spending", "Printing money", "Regulating banks"],
+    answer: 1,
+    explanation: "Fiscal policy involves government decisions on spending and taxation. Increasing government spending is a classic expansionary fiscal tool."
+  },
+  {
+    q: "What is the opportunity cost of a decision?",
+    hint: "It involves what you give up.",
+    options: ["The money spent on a choice", "The next best alternative foregone", "The total cost of production", "The profit from a decision"],
+    answer: 1,
+    explanation: "Opportunity cost is the value of the next best alternative you give up when making a choice — a core concept in economics."
+  },
+  {
+    q: "When supply increases and demand stays constant, what typically happens to price?",
+    hint: "More goods chasing the same buyers.",
+    options: ["Price rises", "Price falls", "Price is unchanged", "Demand also rises"],
+    answer: 1,
+    explanation: "When supply increases with constant demand, the surplus pushes prices down until equilibrium is restored."
+  },
+  {
+    q: "What does a central bank primarily use to control inflation?",
+    hint: "Think about borrowing costs.",
+    options: ["Tax rates", "Government spending", "Interest rates", "Trade tariffs"],
+    answer: 2,
+    explanation: "Central banks raise interest rates to reduce borrowing and spending, cooling the economy and bringing inflation down."
+  },
+  {
+    q: "Which economic system is characterised by private ownership and free markets?",
+    hint: "The dominant system in most Western countries.",
+    options: ["Socialism", "Command economy", "Capitalism", "Mixed economy"],
+    answer: 2,
+    explanation: "Capitalism is characterised by private ownership of the means of production and free-market allocation of resources."
+  },
+  {
+    q: "What is a trade deficit?",
+    hint: "Compare what a country buys vs. what it sells abroad.",
+    options: ["Exporting more than importing", "Importing more than exporting", "A balanced trade account", "A surplus in government revenue"],
+    answer: 1,
+    explanation: "A trade deficit occurs when a country imports more goods and services than it exports, resulting in a negative trade balance."
+  },
+  {
+    q: "What is the term for a market with only one seller controlling the entire industry?",
+    hint: "No competition whatsoever.",
+    options: ["Oligopoly", "Duopoly", "Monopoly", "Monopsony"],
+    answer: 2,
+    explanation: "A monopoly is a market structure where a single seller dominates the entire market with no close substitutes, giving them significant pricing power."
+  }
+];
+
+let currentQ = 0;
+let score = 0;
+let timeLeft = 180;
+let timerInterval = null;
+let answered = [];
+let startTime = 0;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showIntro() {
+  clearInterval(timerInterval);
+  showScreen('intro');
+}
+
+function startGame() {
+  currentQ = 0;
+  score = 0;
+  timeLeft = 300;
+  answered = [];
+  showScreen('game');
+  buildDots();
+  loadQuestion();
+  startTimer();
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerDisplay();
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timeLeft / 60);
+  const s = timeLeft % 60;
+  const el = document.getElementById('timer');
+  el.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  el.className = 'timer-display' + (timeLeft <= 30 ? ' warning' : '');
+}
+
+function buildDots() {
+  const container = document.getElementById('scoreDots');
+  container.innerHTML = '';
+  questions.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'score-dot';
+    dot.id = `dot-${i}`;
+    container.appendChild(dot);
+  });
+}
+
+function loadQuestion() {
+  const q = questions[currentQ];
+  const letters = ['A','B','C','D'];
+
+  document.getElementById('questionNumber').textContent = `QUESTION ${String(currentQ+1).padStart(2,'0')}`;
+  document.getElementById('progressLabel').textContent = `QUESTION ${currentQ+1} OF ${questions.length}`;
+  document.getElementById('progressFill').style.width = `${(currentQ / questions.length) * 100}%`;
+
+  const qText = document.getElementById('questionText');
+  qText.style.animation = 'none';
+  qText.offsetHeight;
+  qText.style.animation = 'slideIn 0.4s ease forwards';
+  qText.textContent = q.q;
+
+  document.getElementById('questionHint').textContent = q.hint;
+
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.setAttribute('data-letter', letters[i]);
+    btn.textContent = opt;
+    btn.onclick = () => selectAnswer(i);
+    grid.appendChild(btn);
+  });
+
+  const fb = document.getElementById('feedbackBar');
+  fb.className = 'feedback-bar';
+  fb.textContent = '';
+
+  document.getElementById('nextBtn').className = 'next-btn';
+}
+
+function selectAnswer(idx) {
+  const q = questions[currentQ];
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => b.disabled = true);
+
+  const fb = document.getElementById('feedbackBar');
+  const dot = document.getElementById(`dot-${currentQ}`);
+
+  if (idx === q.answer) {
+    btns[idx].classList.add('correct');
+    fb.className = 'feedback-bar correct-fb show';
+    fb.textContent = `✓ Correct! ${q.explanation}`;
+    dot.className = 'score-dot correct-dot';
+    score++;
+  } else {
+    btns[idx].classList.add('wrong');
+    btns[q.answer].classList.add('correct');
+    fb.className = 'feedback-bar wrong-fb show';
+    fb.textContent = `✗ Incorrect. ${q.explanation}`;
+    dot.className = 'score-dot wrong-dot';
+    timeLeft = Math.max(0, timeLeft - 5);
+    updateTimerDisplay();
+  }
+
+  answered.push(idx === q.answer);
+  document.getElementById('nextBtn').className = 'next-btn show';
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= questions.length) {
+    endGame();
+  } else {
+    loadQuestion();
+  }
+}
+
+function endGame() {
+  clearInterval(timerInterval);
+  const accuracy = Math.round((score / questions.length) * 100);
+  const m = Math.floor(timeLeft / 60);
+  const s = timeLeft % 60;
+
+  document.getElementById('resultScore').textContent = score;
+  document.getElementById('statCorrect').textContent = score;
+  document.getElementById('statTime').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  document.getElementById('statAccuracy').textContent = `${accuracy}%`;
+
+  let msg, sub, tag;
+  if (score >= 9) {
+    tag = "Escaped Successfully"; msg = "Economic Mastermind."; sub = "You navigated the economic crisis with flying colours. Your grasp of economics is exceptional.";
+  } else if (score >= 7) {
+    tag = "Almost Escaped"; msg = "Strong Performance."; sub = "You have a solid foundation in economics. A bit more revision and you'll be unstoppable.";
+  } else if (score >= 5) {
+    tag = "Partial Escape"; msg = "Decent Effort."; sub = "You know the basics, but there are some gaps. Review the questions you missed and try again.";
+  } else {
+    tag = "Trapped!"; msg = "The Economy Won."; sub = "Don't worry — every expert starts somewhere. Study up and challenge it again.";
+  }
+
+  document.getElementById('resultTag').textContent = tag;
+  document.getElementById('resultMessage').textContent = msg;
+  document.getElementById('resultSub').textContent = sub;
+
+  showScreen('result');
+}
+
+function restartGame() { startGame(); }
+</script>
+</body>
+</html>
